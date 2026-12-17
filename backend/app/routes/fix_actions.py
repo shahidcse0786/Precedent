@@ -29,11 +29,33 @@ async def update_fix(
     )
 
     if not fix:
-        raise HTTPException(status_code=404, detail="Fix not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Fix not found",
+        )
+
+    # Prevent an accepted or rejected decision from being overwritten.
+    if fix.status in ("accepted", "rejected"):
+        if fix.status == status:
+            return {
+                "success": True,
+                "message": f"Fix is already {status}",
+                "review_id": review_id,
+                "fix_id": fix_id,
+            }
+
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"This fix was already {fix.status}. "
+                "Its decision cannot be changed."
+            ),
+        )
 
     fix.status = status
     fix.accepted = accepted
     fix.rejection_rationale = rationale if not accepted else None
+
     db.commit()
 
     memory_content = (
